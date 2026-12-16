@@ -1,0 +1,28 @@
+{
+  "name": "infra",
+  "version": "1.0.0",
+  "bin": {
+    "infra": "dist/bin/infra.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "cdk": "cdk",
+    "deploy": "bash deploy-infra.sh",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^24.0.0",
+    "aws-cdk": "^2.1146.0",
+    "prettier": "^3.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.273.0",
+    "constructs": "^10.5.0",
+    "js-yaml": "^4.3.3"
+  }
+}

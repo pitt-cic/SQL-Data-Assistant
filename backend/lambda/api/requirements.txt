@@ -1,0 +1,5 @@
+boto3
+pandas
+PyJWT[crypto]
+sqlglot~=30.25
+pyyaml~=6.0

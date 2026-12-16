@@ -1,0 +1,13 @@
+/.venv/
+/.idea
+/frontend/.env
+/.claude/
+/frontend/dist/
+/frontend/node_modules/
+/infra/package-lock.json
+/frontend/package-lock.json
+/backend/lambda/api/.env
+/backend/lambda/api/data/pins.json
+__pycache__/
+/backend/lambda/api/assistant.yaml
+/infra/cdk.context.json
