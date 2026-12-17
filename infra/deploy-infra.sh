@@ -41,8 +41,8 @@ show_help() {
     cat << 'EOF'
 Usage: npm run deploy -- --stage STAGE [--dev-name NAME] [options]
 
-Deploys the CDK infrastructure to AWS as SqlDataAssistantStack-<dev-name>-<stage>
-(or SqlDataAssistantStack-prod for prod).
+Deploys the CDK infrastructure to AWS as sql-data-assistant-<dev-name>-<stage>
+(or sql-data-assistant-prod for prod).
 
 Steps performed:
   1. Check prerequisites (node, npm, aws cli, credentials)
@@ -218,13 +218,13 @@ main() {
         exit 1
     fi
     if [[ "$stage" == "prod" ]]; then
-        STACK_NAME="SqlDataAssistantStack-prod"
+        STACK_NAME="sql-data-assistant-prod"
         CDK_CONTEXT=(-c "stage=$stage")
     elif [[ -z "$dev_name" ]]; then
         print_error "--dev-name is required unless --stage is prod"
         exit 1
     else
-        STACK_NAME="SqlDataAssistantStack-$dev_name-$stage"
+        STACK_NAME="sql-data-assistant-$dev_name-$stage"
         CDK_CONTEXT=(-c "stage=$stage" -c "devName=$dev_name")
     fi
 

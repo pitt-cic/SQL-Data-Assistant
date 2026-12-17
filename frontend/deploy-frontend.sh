@@ -47,8 +47,8 @@ show_help() {
     cat >&2 << 'EOF'
 Usage: npm run deploy -- --stage STAGE [--dev-name NAME] [options]
 
-Deploys the frontend to the Amplify app of SqlDataAssistantStack-<dev-name>-<stage>
-(or SqlDataAssistantStack-prod for prod).
+Deploys the frontend to the Amplify app of sql-data-assistant-<dev-name>-<stage>
+(or sql-data-assistant-prod for prod).
 
 Options:
   --stage STAGE   Infra stage to deploy to, e.g. dev, beta, prod (or set STAGE)
@@ -121,12 +121,12 @@ resolve_stack_name() {
         exit 1
     fi
     if [[ "$stage" == "prod" ]]; then
-        STACK_NAME="SqlDataAssistantStack-prod"
+        STACK_NAME="sql-data-assistant-prod"
     elif [[ -z "$dev_name" ]]; then
         print_error "--dev-name is required unless --stage is prod"
         exit 1
     else
-        STACK_NAME="SqlDataAssistantStack-$dev_name-$stage"
+        STACK_NAME="sql-data-assistant-$dev_name-$stage"
     fi
 }
 

@@ -99,11 +99,10 @@ export class InfraStack extends cdk.Stack {
         const config = loadConfig();
         const dataRemovalPolicy = isProd ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY;
 
-        // Cognito User Pool for authentication. Changing its name (or the client's) later
-        // would replace the pool and lose its users.
+        // Cognito User Pool for authentication. Renaming it (or the client) replaces the pool and loses its users.
         const userPool = new cognito.UserPool(this, 'UserPool', {
             userPoolName: `sql-data-assistant-user-pool-${suffix}`,
-            selfSignUpEnabled: true,
+            selfSignUpEnabled: false, // accounts are created by an administrator (see README Usage)
             signInAliases: {
                 email: true,
             },

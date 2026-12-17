@@ -3,9 +3,11 @@ import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
   autoChart, datasetLabel, deleteConversation, downloadCsv, getConversation, getConversations, streamChat,
-  type AssistantTurn, type ConversationSummary, type Info,
+  type AssistantTurn, type ChartPayload, type ConversationSummary, type Info,
 } from './api'
-import ChartCard, { DataTable } from './ChartCard'
+import ChartCard, { DataTable, EXPORT_HEIGHT, EXPORT_WIDTH } from './ChartCard'
+import ChartView from './ChartView'
+import { captureChart, exportChatPdf, type ChatArtifact } from './exportPdf'
 
 interface UserMsg { role: 'user'; text: string }
 interface AssistantMsg extends AssistantTurn {
@@ -14,6 +16,12 @@ interface AssistantMsg extends AssistantTurn {
 }
 type Msg = UserMsg | AssistantMsg
 
+/** A chat export waiting for its charts to be drawn off screen and captured. */
+interface PendingExport {
+  title: string
+  createdAt?: string
+  artifacts: (Omit<ChatArtifact, 'charts'> & { charts: { chart: ChartPayload; auto?: boolean }[] })[]
+}
 
 // Model text never loads a URL: an injected image or link could send data from the answer to another site
 const SAFE_MARKDOWN: Components = {
@@ -31,8 +39,51 @@ export default function Chat({ info }: { info: Info | null }) {
   const [historyError, setHistoryError] = useState('')
   const [opening, setOpening] = useState<string | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
+  const [pendingExport, setPendingExport] = useState<PendingExport | null>(null)
+  const [exportError, setExportError] = useState('')
+  const exportNodes = useRef<(HTMLDivElement | null)[]>([])
 
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
+
+  // PDF export: every chart is mounted off screen in light colors (below), then captured in order and laid out.
+  useEffect(() => {
+    if (!pendingExport) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        let k = 0
+        const artifacts: ChatArtifact[] = []
+        for (const a of pendingExport.artifacts) {
+          const charts: ChatArtifact['charts'] = []
+          for (const c of a.charts) {
+            const node = exportNodes.current[k++]
+            if (!node) throw new Error('Export container missing')
+            charts.push({ ...c, image: await captureChart(node) })
+            if (cancelled) return
+          }
+          artifacts.push({ ...a, charts })
+        }
+        if (cancelled) return // abandoned (unmount or effect re-run): download nothing
+        await exportChatPdf({ title: pendingExport.title, createdAt: pendingExport.createdAt, artifacts })
+      } catch (e) {
+        console.error('Chat PDF export failed', e)
+        if (!cancelled) setExportError('Export failed. Try again.')
+      } finally {
+        if (!cancelled) setPendingExport(null)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [pendingExport])
+
+  const startExport = () => {
+    const artifacts = buildArtifacts(messages)
+    if (!artifacts.length) return
+    const summary = history?.find(c => c.id === conversationId)
+    setExportError('')
+    exportNodes.current = []
+    setPendingExport({ title: summary?.title || artifacts[0].question, createdAt: summary?.created_at, artifacts })
+  }
+  const exportCharts = pendingExport?.artifacts.flatMap(a => a.charts) ?? []
 
   const refreshHistory = () => getConversations().then(h => { setHistory(h); setHistoryError('') },
     e => setHistoryError(e.message))
@@ -122,6 +173,21 @@ export default function Chat({ info }: { info: Info | null }) {
       <HistorySidebar history={history} error={historyError} activeId={conversationId} opening={opening}
                       disabled={busy} onNew={reset} onOpen={open} onDelete={remove} />
       <div className="chat">
+        <div className="chat-toolbar">
+          {exportError && <span className="small error-text">{exportError}</span>}
+          <button onClick={startExport}
+                  disabled={busy || !!opening || !!pendingExport || !buildArtifacts(messages).length}
+                  title={messages.length ? 'Download every question in this chat (SQL, charts, data and response) as a PDF'
+                    : 'Ask a question first, then export the chat as a PDF'}>
+            {pendingExport ? 'Exporting…' : '⬇ Export chat PDF'}
+          </button>
+        </div>
+        {exportCharts.map((c, i) => (
+          <div key={i} className="pdf-export" ref={el => { exportNodes.current[i] = el }}
+               style={{ width: EXPORT_WIDTH }} aria-hidden>
+            <ChartView chart={c.chart} width={EXPORT_WIDTH} height={EXPORT_HEIGHT} />
+          </div>
+        ))}
         <div className="messages">
           {messages.length === 0 && <Welcome info={info} onPick={send} />}
           {messages.map((m, i) =>
@@ -223,17 +289,38 @@ function askedBefore(messages: Msg[], i: number) {
   return undefined
 }
 
+/** If the model ran queries but drew no chart, the auto chart for the first chartable result
+ * (usually the query that answers the question; later ones tend to be supporting detail). */
+function fallbackChart(msg: AssistantMsg) {
+  return !msg.pending && !msg.charts.length
+    ? msg.queries.map(q => q.table && autoChart(q.table)).find(Boolean) ?? null
+    : null
+}
+
+/** One export artifact per assistant reply that answers a question: its question, queries, charts and text. */
+function buildArtifacts(messages: Msg[]): PendingExport['artifacts'] {
+  return messages.flatMap((m, i) => {
+    const question = m.role === 'assistant' && !m.pending ? askedBefore(messages, i) : undefined
+    if (m.role !== 'assistant' || question === undefined) return []
+    const fallback = fallbackChart(m)
+    return [{
+      question,
+      queries: m.queries,
+      charts: fallback ? [{ chart: fallback, auto: true }] : m.charts.map(chart => ({ chart })),
+      text: m.text,
+      clarify: m.question,
+      error: m.error,
+    }]
+  })
+}
+
 function AssistantMessage({ msg, conversationId, question, onPick }: {
   msg: AssistantMsg
   conversationId: string | null
   question?: string
   onPick?: (q: string) => void
 }) {
-  // If the model ran queries but drew no chart, offer the auto chart for the first chartable result
-  // (usually the query that answers the question; later ones tend to be supporting detail).
-  const fallback = !msg.pending && !msg.charts.length
-    ? msg.queries.map(q => q.table && autoChart(q.table)).find(Boolean) ?? null
-    : null
+  const fallback = fallbackChart(msg)
 
   return (
     <div className="msg assistant">

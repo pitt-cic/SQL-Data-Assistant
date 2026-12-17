@@ -109,7 +109,7 @@ overview page that shows its key numbers and charts at a glance.
 |                               | [AWS Lambda](https://aws.amazon.com/lambda/)                                   | Runs the backend logic without servers to manage              |
 |                               | [Amazon API Gateway](https://aws.amazon.com/api-gateway/)                      | Connects the website to the backend, including live chat       |
 |                               | [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)                            | Saves conversations and pinned charts                          |
-|                               | [Amazon Cognito](https://aws.amazon.com/cognito/)                              | Handles user sign-up and sign-in                               |
+|                               | [Amazon Cognito](https://aws.amazon.com/cognito/)                              | Handles user accounts and sign-in                              |
 |                               | [AWS Amplify Hosting](https://aws.amazon.com/amplify/hosting/)                 | Hosts the website                                              |
 |                               | [AWS Secrets Manager](https://aws.amazon.com/secrets-manager/)                 | Keeps database passwords secure                                |
 |                               | [Amazon S3](https://aws.amazon.com/s3/)                                        | Holds the database files while they are loaded                 |
@@ -170,8 +170,8 @@ separately.
 ## Quick Start (Recommended)
 
 Every deployment has a **stage** (for example `dev` or `prod`). Development stages also take your name, so each
-developer gets a separate copy (`SqlDataAssistantStack-<your-name>-dev`). Production needs no name
-(`SqlDataAssistantStack-prod`). The same options are used in every step below.
+developer gets a separate copy (`sql-data-assistant-<your-name>-dev`). Production needs no name
+(`sql-data-assistant-prod`). The same options are used in every step below.
 
 1. **Clone the repository:**
    ```bash
@@ -241,19 +241,14 @@ npm run build
 Then upload the contents of `frontend/dist/` to the Amplify app named in the `AmplifyAppId` output:
 
 ```bash
-# Find the Amplify app ID
 AMPLIFY_APP_ID=$(aws cloudformation describe-stacks \
-    --stack-name SqlDataAssistantStack-<your-name>-dev \
+    --stack-name sql-data-assistant-<your-name>-dev \
     --query "Stacks[0].Outputs[?OutputKey=='AmplifyAppId'].OutputValue" \
     --output text)
-
-# Zip the built site
 cd dist && zip -r /tmp/deploy.zip . && cd ..
 
-# Start a deployment; note the zipUploadUrl and jobId it prints
+# Prints a zipUploadUrl and a jobId to use in the next two commands
 aws amplify create-deployment --app-id $AMPLIFY_APP_ID --branch-name main
-
-# Upload the zip, then start the deployment
 curl --request PUT --upload-file /tmp/deploy.zip "<zipUploadUrl>"
 aws amplify start-deployment --app-id $AMPLIFY_APP_ID --branch-name main --job-id <jobId>
 ```
@@ -373,20 +368,66 @@ and takes a final snapshot of the database.
 
 # Usage
 
-Walk through how a user actually uses the deployed application. Number each step in the typical user journey:
+1. **Open the app.** When the frontend deploy finishes, it prints the website address, for example
+   `https://main.xxxxxxxx.amplifyapp.com`. You can also find it in the AWS Amplify console under the app named in
+   the `AmplifyAppId` output.
 
-1. **Access the Application** — How to find the app URL after deployment (e.g., from deploy script output or CDK
-   outputs)
-2. **User Registration / Login** — How user accounts are created and how to log in for the first time. Include both the
-   recommended script-based method and manual CLI/Console alternatives inside a `<details>` block.
-3. **Upload or Prepare Data** — How to load data into the system (e.g., uploading a CSV to S3). Specify any required
-   file format, column names, or validation rules in a table.
-4. **Core Action** — How to use the main feature of the application (e.g., submitting a query, running an analysis,
-   triggering a job).
-5. **View / Export Results** — What output the user receives and how to download or export it.
+2. **Create an account and sign in.** The sign-in page has no sign-up form, so an administrator creates each account
+   in the user pool from the `UserPoolId` output, with the person's email and a temporary password. The first
+   time someone signs in, the app asks for their first and last name and a new password (at least 8 characters,
+   with an uppercase letter, a lowercase letter and a number).
 
-> Add screenshots if helpful. For any step with multiple methods (script vs. CLI vs. console), use `<details>` blocks to
-> keep the main flow clean.
+   <details>
+   <summary><strong>Creating an account</strong></summary>
+
+   With the AWS CLI:
+
+   ```bash
+   aws cognito-idp admin-create-user \
+       --user-pool-id <UserPoolId> \
+       --username person@example.com \
+       --user-attributes Name=email,Value=person@example.com Name=email_verified,Value=true \
+       --temporary-password 'TempPass123' \
+       --message-action SUPPRESS
+   ```
+
+   `--message-action SUPPRESS` skips the welcome email, so share the temporary password yourself. Leave it out to have
+   Cognito email it instead.
+
+   In the AWS console: open **Amazon Cognito**, pick the user pool, go to **Users**, choose **Create user**, enter
+   the email address and set a temporary password.
+
+   </details>
+
+3. **Load your data.** The app comes with a sample database, so you can try it right away. To use your own data, see
+   [Loading Databases](#loading-databases).
+
+4. **Ask a question.** On the **Chat** tab, type a question in plain English, for example "Which stores had the most
+   sales last year?", and press **Send**. If you don't know where to start, pick one of the example questions on the
+   welcome screen or **Not sure where to start? Help me explore the data**. The assistant shows what it is doing
+   while it works, then answers with:
+   - a chart, which you can switch between bar, line, pie and scatter where those make sense, or flip to a table
+     with **Table**
+   - a short written explanation
+   - suggested follow-up questions under **Try next**, which you can click to ask
+   - **How I got this**, which opens the database queries it ran and the rows they returned
+
+   If a question is unclear, the assistant asks what you meant and offers choices. Past chats are listed on the left,
+   where you can reopen or delete them, and **New chat** starts a fresh one. Each person sees only their own chats.
+
+5. **Pin charts to your dashboard.** Press **📌 Pin** on any chart to add it to the **Dashboard** tab. Pinned charts
+   run their query again each time the dashboard opens, so they always show current data. Press **↻** to refresh a
+   chart, **ⓘ Info** to see the question and query behind it, and **✕** to remove it (you have a few seconds to
+   undo). The dashboard also has an overview of each database with its key numbers and charts. Each person has their
+   own pins.
+
+6. **Export results.**
+   - **A whole chat:** **⬇ Export chat PDF** at the top of the chat saves every question in it, with the queries,
+     charts, data and answers, as one PDF.
+   - **One chart:** pin it, then open **ⓘ Info** on it in the dashboard. **⬇ CSV** saves its data and
+     **⬇ Export PDF** saves the chart, its data, the question and the query.
+   - **Query results:** under **How I got this**, **Download CSV** saves the full result of that query (up to 5,000
+     rows).
 
 ---
 
@@ -486,8 +527,8 @@ more, but it is still a one-time charge per deployment.
 
 **Project Leadership:**
 
-- **Technical Lead**: [Maciej Zukowski](https://www.linkedin.com/in/maciejzukowski/) — Solutions Architect, AWS
-- **Program Manager**: [Dwight Helfrich](https://www.linkedin.com/in/dwight-helfrich-53a233b/) — Senior Applications Architect, University of Pittsburgh
+- **Technical Lead**: [Maciej Zukowski](https://www.linkedin.com/in/[profile]/) — Solutions Architect, AWS
+- **Program Manager**: [Full Name](https://www.linkedin.com/in/[profile]/) — Senior Applications Architect, University of Pittsburgh
 
 **Special Thanks**:
 

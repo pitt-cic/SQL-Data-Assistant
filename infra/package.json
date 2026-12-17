@@ -9,16 +9,21 @@
     "watch": "tsc -w",
     "cdk": "cdk",
     "deploy": "bash deploy-infra.sh",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.0",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.0.0",
     "aws-cdk": "^2.1146.0",
+    "eslint": "^10.0.0",
     "prettier": "^3.0.0",
     "ts-node": "^10.9.2",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.0.0"
   },
   "dependencies": {
     "aws-cdk-lib": "2.273.0",

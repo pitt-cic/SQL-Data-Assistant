@@ -22,11 +22,11 @@ for (const value of [stage, devName]) {
     }
 }
 
-// e.g. SqlDataAssistantStack-prod, SqlDataAssistantStack-alex-dev. Renaming the stack ID later would make
-// CloudFormation create a new stack instead of updating the existing one.
+// e.g. sql-data-assistant-prod, sql-data-assistant-alex-dev. Renaming the stack ID later makes CloudFormation
+// create a new stack instead of updating the existing one.
 const suffix = isProd ? stage : `${devName}-${stage}`;
 
-new InfraStack(app, `SqlDataAssistantStack-${suffix}`, {
+new InfraStack(app, `sql-data-assistant-${suffix}`, {
     env: {
         account: process.env.CDK_DEFAULT_ACCOUNT,
         region: process.env.CDK_DEFAULT_REGION || 'us-east-1',

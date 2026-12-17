@@ -4,7 +4,8 @@ import ChartView from './ChartView'
 import { downloadChartCsv } from './exportCsv'
 import { exportChartPdf } from './exportPdf'
 
-const EXPORT_WIDTH = 900
+export const EXPORT_WIDTH = 900
+export const EXPORT_HEIGHT = 420
 type ExportState = 'idle' | 'exporting' | 'error'
 
 const TYPE_LABELS: Record<ChartSpec['chart_type'], string> = { bar: 'Bar', line: 'Line', pie: 'Pie', scatter: 'Scatter' }
@@ -40,13 +41,7 @@ export default function ChartCard({ chart, actions, subtitle, question, loadedAt
       try {
         const node = exportRef.current
         if (!node) throw new Error('Export container missing')
-        const deadline = Date.now() + 2000
-        while (!node.querySelector('svg.recharts-surface') && !node.querySelector('.muted') && Date.now() < deadline) {
-          await new Promise(r => requestAnimationFrame(r))
-        }
-        await new Promise(r => requestAnimationFrame(r)) // one more frame so the legend is laid out
-        if (cancelled) return
-        await exportChartPdf({ chart: shown, question, loadedAt, chartNode: node })
+        await exportChartPdf({ chart: shown, question, loadedAt, chartNode: node, isCancelled: () => cancelled })
         if (!cancelled) setExportState('idle')
       } catch (e) {
         console.error('PDF export failed', e)
@@ -113,7 +108,7 @@ export default function ChartCard({ chart, actions, subtitle, question, loadedAt
       )}
       {exportState === 'exporting' && (
         <div className="pdf-export" ref={exportRef} style={{ width: EXPORT_WIDTH }} aria-hidden>
-          <ChartView chart={shown} width={EXPORT_WIDTH} height={420} />
+          <ChartView chart={shown} width={EXPORT_WIDTH} height={EXPORT_HEIGHT} />
         </div>
       )}
     </div>

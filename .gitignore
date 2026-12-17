@@ -10,4 +10,3 @@
 /backend/lambda/api/data/pins.json
 __pycache__/
 /backend/lambda/api/assistant.yaml
-/infra/cdk.context.json
