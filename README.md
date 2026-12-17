@@ -1,3 +1,5 @@
+
+
 # SQL Data Assistant
 
 | Index                         | Description                                         |
@@ -41,19 +43,14 @@ explains how.
 
 # Demo
 
-Embed a demo video of the working application here. Upload the video as a GitHub asset and paste the generated link.
-
-```
-https://github.com/[org]/[repo]/assets/[asset-id]
-```
-
-> If a live demo or recorded walkthrough is not available yet, note it as "Coming soon" and update before publishing.
+https://github.com/user-attachments/assets/ae64ba5a-b93e-43c1-8b92-ef0ee3332a7f
 
 ---
 
 # Description
 
-## Problem Statement
+## Problem Statement  
+
 
 Getting answers out of a database usually means writing queries in SQL and knowing how the database is organized,
 which most non-technical staff can't do. Today they have to ask a colleague who works closely with the database to
